@@ -77,9 +77,12 @@ const grafikStartDateStorageKey = "grafikStartDateSetting";
 const sergeantRotationPairHistoryStorageKey = "sergeantRotationPairHistory";
 const sergeantRotationPlaceHistoryStorageKey = "sergeantRotationPlaceHistory";
 const sergeantLastPositionsHistoryStorageKey = "sergeantLastPositionsHistory";
+const appStateStorageKey = "graphik_data";
 const defaultGrafikMode = "1/3";
 let workdayKeys = new Set();
 let cycleLabelsByDateKey = new Map();
+let appState = null;
+let isApplyingAppState = false;
 
 function createPersonFieldRow(maxPlaces) {
   const row = document.createElement("div");
@@ -145,6 +148,7 @@ function handleFieldsClick(event, container) {
     }
     row.remove();
     refreshPlaceOptions(container);
+    saveAppState();
     return;
   }
 
@@ -177,6 +181,7 @@ function handleFieldsClick(event, container) {
     }
     refreshPlaceOptions(container);
     closeOpenedMenu();
+    saveAppState();
   }
 }
 
@@ -715,6 +720,7 @@ function setupFieldSection(container, addButton, maxPlaces) {
   addButton.addEventListener("click", () => {
     container.appendChild(createPersonFieldRow(maxPlaces));
     refreshPlaceOptions(container);
+    saveAppState();
   });
 
   container.addEventListener("click", (event) => {
@@ -724,6 +730,13 @@ function setupFieldSection(container, addButton, maxPlaces) {
   container.addEventListener("change", (event) => {
     if (event.target.matches(".place-select")) {
       refreshPlaceOptions(container);
+      saveAppState();
+    }
+  });
+
+  container.addEventListener("input", (event) => {
+    if (event.target.matches(".person-input")) {
+      saveAppState();
     }
   });
 }
@@ -1071,6 +1084,220 @@ function loadJsonStorage(key, fallback) {
 
 function saveJsonStorage(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
+}
+
+function getStatusColorByStatus(status) {
+  const statusColorMap = {
+    present: "#41d971",
+    vacation: "#4da3ff",
+    sick: "#ffffff",
+    trip: "#f8db55"
+  };
+  return statusColorMap[status] || "";
+}
+
+function serializeFieldRows(container) {
+  if (!container) {
+    return [];
+  }
+  return Array.from(container.querySelectorAll(".field-row")).map((row) => {
+    const input = row.querySelector(".person-input");
+    const placeSelect = row.querySelector(".place-select");
+    return {
+      name: input ? input.value.trim() : "",
+      status: input ? input.dataset.status || "" : "",
+      color: input ? input.style.color || "" : "",
+      place: Number(placeSelect ? placeSelect.value || "0" : "0")
+    };
+  });
+}
+
+function applyFieldRowsState(container, rowsState, maxPlaces) {
+  if (!container) {
+    return;
+  }
+  const safeRows = Array.isArray(rowsState) && rowsState.length
+    ? rowsState
+    : [{ name: "", status: "", color: "", place: 0 }];
+
+  container.textContent = "";
+  safeRows.forEach((rowState) => {
+    const row = createPersonFieldRow(maxPlaces);
+    const input = row.querySelector(".person-input");
+    const placeSelect = row.querySelector(".place-select");
+    const status = rowState.status || "";
+    const color = rowState.color || getStatusColorByStatus(status);
+    input.value = rowState.name || "";
+    input.dataset.status = status;
+    input.style.color = color;
+    if (status === "present") {
+      placeSelect.disabled = false;
+    } else {
+      placeSelect.disabled = true;
+      placeSelect.value = "0";
+    }
+    container.appendChild(row);
+  });
+
+  refreshPlaceOptions(container);
+
+  Array.from(container.querySelectorAll(".field-row")).forEach((row, index) => {
+    const input = row.querySelector(".person-input");
+    const placeSelect = row.querySelector(".place-select");
+    const rowState = safeRows[index] || {};
+    const place = Number(rowState.place || 0);
+    if (input.dataset.status === "present" && Number.isInteger(place) && place >= 1 && place <= maxPlaces) {
+      if (placeSelect.querySelector(`option[value="${String(place)}"]`)) {
+        placeSelect.value = String(place);
+      }
+    }
+  });
+
+  refreshPlaceOptions(container);
+}
+
+function applyCycleStateSnapshot(savedCycleState) {
+  if (!Array.isArray(savedCycleState)) {
+    return;
+  }
+  for (let i = 0; i < cycleCount; i += 1) {
+    const target = cycleState[i];
+    const source = savedCycleState[i];
+    if (!target || !source) {
+      continue;
+    }
+    target.seniorPlaces = Array.isArray(source.seniorPlaces)
+      ? source.seniorPlaces.slice(0, seniorPlacesCount)
+      : Array(seniorPlacesCount).fill("0");
+    target.sergeantPlaces = Array.isArray(source.sergeantPlaces)
+      ? source.sergeantPlaces.slice(0, sergeantPlacesCount)
+      : Array(sergeantPlacesCount).fill("0");
+    while (target.seniorPlaces.length < seniorPlacesCount) {
+      target.seniorPlaces.push("0");
+    }
+    while (target.sergeantPlaces.length < sergeantPlacesCount) {
+      target.sergeantPlaces.push("0");
+    }
+  }
+}
+
+function createDefaultAppState() {
+  return {
+    people: {
+      seniors: serializeFieldRows(starshiFields),
+      sergeants: serializeFieldRows(menshiFields)
+    },
+    lists: {
+      seniorList: seniorList.slice(),
+      sergeantList: sergeantList.slice()
+    },
+    rotation: {
+      pairHistory: loadJsonStorage(sergeantRotationPairHistoryStorageKey, []),
+      placeHistoryByName: loadJsonStorage(sergeantRotationPlaceHistoryStorageKey, {}),
+      lastPositionsHistory: loadJsonStorage(sergeantLastPositionsHistoryStorageKey, {})
+    },
+    grafik: {
+      mode: getSavedGrafikMode(),
+      startDate: loadStartDateSetting(),
+      cycleState: cycleState.map((cycle) => ({
+        seniorPlaces: cycle.seniorPlaces.slice(),
+        sergeantPlaces: cycle.sergeantPlaces.slice()
+      }))
+    }
+  };
+}
+
+function saveAppState() {
+  if (isApplyingAppState) {
+    return;
+  }
+  captureAllCyclePlaces();
+  collectPresentPeople(starshiFields, seniorList, seniorPlacesCount);
+  collectPresentPeople(menshiFields, sergeantList, sergeantPlacesCount);
+  appState = {
+    people: {
+      seniors: serializeFieldRows(starshiFields),
+      sergeants: serializeFieldRows(menshiFields)
+    },
+    lists: {
+      seniorList: seniorList.slice(),
+      sergeantList: sergeantList.slice()
+    },
+    rotation: {
+      pairHistory: loadJsonStorage(sergeantRotationPairHistoryStorageKey, []),
+      placeHistoryByName: loadJsonStorage(sergeantRotationPlaceHistoryStorageKey, {}),
+      lastPositionsHistory: loadJsonStorage(sergeantLastPositionsHistoryStorageKey, {})
+    },
+    grafik: {
+      mode: grafikModeSelect && grafikModeSelect.value === "1/2" ? "1/2" : defaultGrafikMode,
+      startDate: parseStartDateFromInputs() || loadStartDateSetting(),
+      cycleState: cycleState.map((cycle) => ({
+        seniorPlaces: cycle.seniorPlaces.slice(),
+        sergeantPlaces: cycle.sergeantPlaces.slice()
+      }))
+    }
+  };
+  localStorage.setItem(appStateStorageKey, JSON.stringify(appState));
+}
+
+function loadAppState() {
+  const rawState = localStorage.getItem(appStateStorageKey);
+  if (!rawState) {
+    appState = createDefaultAppState();
+    localStorage.setItem(appStateStorageKey, JSON.stringify(appState));
+    return;
+  }
+
+  try {
+    const parsedState = JSON.parse(rawState);
+    appState = parsedState && typeof parsedState === "object" ? parsedState : createDefaultAppState();
+  } catch (_) {
+    appState = createDefaultAppState();
+  }
+
+  isApplyingAppState = true;
+  const safePeople = appState.people || {};
+  applyFieldRowsState(starshiFields, safePeople.seniors, seniorPlacesCount);
+  applyFieldRowsState(menshiFields, safePeople.sergeants, sergeantPlacesCount);
+
+  const safeGrafik = appState.grafik || {};
+  const mode = safeGrafik.mode === "1/2" ? "1/2" : defaultGrafikMode;
+  localStorage.setItem(grafikModeStorageKey, mode);
+  if (grafikModeSelect) {
+    grafikModeSelect.value = mode;
+  }
+  if (safeGrafik.startDate) {
+    saveStartDateSetting(safeGrafik.startDate);
+    if (startDayInput) {
+      startDayInput.value = String(safeGrafik.startDate.day);
+    }
+    if (startMonthSelect) {
+      startMonthSelect.value = String(safeGrafik.startDate.month);
+    }
+    if (startYearInput) {
+      startYearInput.value = String(safeGrafik.startDate.year);
+    }
+  }
+
+  const safeRotation = appState.rotation || {};
+  saveJsonStorage(sergeantRotationPairHistoryStorageKey, safeRotation.pairHistory || []);
+  saveJsonStorage(sergeantRotationPlaceHistoryStorageKey, safeRotation.placeHistoryByName || {});
+  saveJsonStorage(sergeantLastPositionsHistoryStorageKey, safeRotation.lastPositionsHistory || {});
+
+  applyCycleStateSnapshot(safeGrafik.cycleState);
+  applyAllCyclePlaces();
+  syncAllCyclesBySelectedPlace(false);
+  collectPresentPeople(starshiFields, seniorList, seniorPlacesCount);
+  collectPresentPeople(menshiFields, sergeantList, sergeantPlacesCount);
+  renderPeopleCards(seniorPeopleGrid, seniorList);
+  renderPeopleCards(sergeantPeopleGrid, sergeantList);
+  renderPositionHistory(
+    sergeantPeopleGrid,
+    loadJsonStorage(sergeantLastPositionsHistoryStorageKey, {})
+  );
+  recalculateWorkdays(mode, safeGrafik.startDate || loadStartDateSetting());
+  isApplyingAppState = false;
+  saveAppState();
 }
 
 function getSergeantRows() {
@@ -1441,6 +1668,7 @@ function rotateSergeants() {
   collectPresentPeople(starshiFields, seniorList, seniorPlacesCount);
   renderPeopleCards(seniorPeopleGrid, seniorList);
   syncSergeantPeopleTabFromAllTab();
+  saveAppState();
 }
 
 tabButtons.forEach((button) => {
@@ -1510,6 +1738,7 @@ if (saveDateSettingsBtn) {
     localStorage.setItem(grafikModeStorageKey, mode);
     saveStartDateSetting(startDateSetting);
     recalculateWorkdays(mode, startDateSetting);
+    saveAppState();
   });
 }
 
@@ -1526,9 +1755,7 @@ initializePeopleCards(sergeantPeopleGrid);
 syncSergeantPeopleTabFromAllTab();
 initializeGrafikCycles();
 renderCalendar();
-initializeGrafikModeSetting();
-initializeStartDateSetting();
-recalculateWorkdays(getSavedGrafikMode(), loadStartDateSetting());
+loadAppState();
 
 if (deleteToggleBtn && vsiTab) {
   deleteToggleBtn.addEventListener("click", () => {
@@ -1553,6 +1780,7 @@ if (saveAllBtn) {
       sergeantPeopleGrid,
       loadJsonStorage(sergeantLastPositionsHistoryStorageKey, {})
     );
+    saveAppState();
   });
 }
 
@@ -1560,6 +1788,7 @@ if (savePeopleBtn) {
   savePeopleBtn.addEventListener("click", () => {
     syncAllCyclesBySelectedPlace(true);
     captureAllCyclePlaces();
+    saveAppState();
   });
 }
 
@@ -1569,6 +1798,7 @@ if (saveGrafikBtn) {
     applyAllCyclePlaces();
     syncAllCyclesBySelectedPlace(false);
     captureAllCyclePlaces();
+    saveAppState();
   });
 }
 
