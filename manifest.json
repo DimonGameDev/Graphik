@@ -1,0 +1,10 @@
+{
+  "name": "Графік PWA",
+  "short_name": "Графік",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0f1115",
+  "description": "Візуальний каркас PWA-додатку для графіка та людей.",
+  "icons": []
+}

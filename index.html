@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <title>Графік PWA</title>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="app-header-row">
+        <h1 class="app-title">Графік</h1>
+        <button id="settings-toggle" class="settings-toggle" type="button" aria-label="Налаштування" aria-expanded="false">⚙️</button>
+      </div>
+    </header>
+
+    <main class="app-content">
+      <section id="tab-grafik" class="tab-panel is-active" aria-labelledby="tab-btn-grafik">
+        <div id="grafik-cycles" class="grafik-cycles"></div>
+        <div class="grafik-actions">
+          <button id="save-grafik" class="action-btn action-btn-save" type="button">Зберегти</button>
+        </div>
+      </section>
+
+      <section id="tab-liudy" class="tab-panel" aria-labelledby="tab-btn-liudy" hidden>
+        <section class="people-section">
+          <h2 class="section-title">Старші постів</h2>
+          <div id="senior-people-grid" class="people-grid people-grid-8">
+            <article class="card person-card">Людина 1</article>
+            <article class="card person-card">Людина 2</article>
+            <article class="card person-card">Людина 3</article>
+            <article class="card person-card">Людина 4</article>
+            <article class="card person-card">Людина 5</article>
+            <article class="card person-card">Людина 6</article>
+            <article class="card person-card">Людина 7</article>
+            <article class="card person-card">Людина 8</article>
+          </div>
+        </section>
+
+        <section class="people-section">
+          <h2 class="section-title">Сержанти</h2>
+          <div id="sergeant-people-grid" class="people-grid people-grid-14">
+            <article class="card person-card">Сержант 1</article>
+            <article class="card person-card">Сержант 2</article>
+            <article class="card person-card">Сержант 3</article>
+            <article class="card person-card">Сержант 4</article>
+            <article class="card person-card">Сержант 5</article>
+            <article class="card person-card">Сержант 6</article>
+            <article class="card person-card">Сержант 7</article>
+            <article class="card person-card">Сержант 8</article>
+            <article class="card person-card">Сержант 9</article>
+            <article class="card person-card">Сержант 10</article>
+            <article class="card person-card">Сержант 11</article>
+            <article class="card person-card">Сержант 12</article>
+            <article class="card person-card">Сержант 13</article>
+            <article class="card person-card">Сержант 14</article>
+          </div>
+        </section>
+
+        <div class="people-actions">
+          <button id="save-people" class="action-btn action-btn-save" type="button">Зберегти</button>
+          <button id="rotate-sergeants" class="action-btn action-btn-accent" type="button">Перемішати сержантів</button>
+        </div>
+      </section>
+
+      <section id="tab-vsi" class="tab-panel" aria-labelledby="tab-btn-vsi" hidden>
+        <section class="all-section card">
+          <div class="all-section-header">
+            <h2 class="section-title">Старші</h2>
+            <button id="add-starshi" class="add-btn" type="button" aria-label="Додати поле до Старші">+</button>
+          </div>
+          <div id="starshi-fields" class="fields-list"></div>
+        </section>
+
+        <section class="all-section card">
+          <div class="all-section-header">
+            <h2 class="section-title">Менші</h2>
+            <button id="add-menshi" class="add-btn" type="button" aria-label="Додати поле до Менші">+</button>
+          </div>
+          <div id="menshi-fields" class="fields-list"></div>
+        </section>
+
+        <div class="all-actions">
+          <button id="save-all" class="action-btn action-btn-save" type="button">Зберегти</button>
+          <button id="toggle-delete" class="action-btn action-btn-delete" type="button">Видалити</button>
+        </div>
+      </section>
+
+      <section id="view-date" class="tab-panel date-view" hidden>
+        <div class="date-view-header">
+          <h2 class="date-view-title">Дата</h2>
+          <button id="close-date-view" class="date-close-btn" type="button" aria-label="Закрити сторінку Дата">✕</button>
+        </div>
+        <section class="date-calendar" aria-label="Календар">
+          <div class="date-calendar-header">
+            <button id="calendar-prev" class="date-calendar-nav" type="button" aria-label="Попередній місяць">◀</button>
+            <div id="calendar-month-label" class="date-calendar-month" aria-live="polite"></div>
+            <button id="calendar-next" class="date-calendar-nav" type="button" aria-label="Наступний місяць">▶</button>
+          </div>
+          <div class="date-calendar-weekdays" aria-hidden="true">
+            <span>ПН</span><span>ВТ</span><span>СР</span><span>ЧТ</span><span>ПТ</span><span>СБ</span><span>НД</span>
+          </div>
+          <div id="calendar-days-grid" class="date-calendar-days"></div>
+        </section>
+        <section class="date-settings" aria-label="Налаштування дати">
+          <h3 class="date-settings-title">Налаштування</h3>
+          <div class="date-setting-row">
+            <label class="date-setting-label" for="grafik-mode-select">Графік</label>
+            <select id="grafik-mode-select" class="date-setting-select" aria-label="Режим графіка">
+              <option value="1/3">1/3</option>
+              <option value="1/2">1/2</option>
+            </select>
+          </div>
+          <h4 class="date-start-title">Виберіть перший робочий день</h4>
+          <div class="date-start-grid">
+            <div class="date-setting-field">
+              <label class="date-setting-label" for="start-day-input">День</label>
+              <input id="start-day-input" class="date-setting-input" type="number" min="1" max="31" inputmode="numeric">
+            </div>
+            <div class="date-setting-field">
+              <label class="date-setting-label" for="start-month-select">Місяць</label>
+              <select id="start-month-select" class="date-setting-select" aria-label="Місяць">
+                <option value="0">січень</option>
+                <option value="1">лютий</option>
+                <option value="2">березень</option>
+                <option value="3">квітень</option>
+                <option value="4">травень</option>
+                <option value="5">червень</option>
+                <option value="6">липень</option>
+                <option value="7">серпень</option>
+                <option value="8">вересень</option>
+                <option value="9">жовтень</option>
+                <option value="10">листопад</option>
+                <option value="11">грудень</option>
+              </select>
+            </div>
+            <div class="date-setting-field">
+              <label class="date-setting-label" for="start-year-input">Рік</label>
+              <input id="start-year-input" class="date-setting-input" type="number" min="2000" max="2100" inputmode="numeric">
+            </div>
+          </div>
+          <div class="date-settings-actions">
+            <button id="save-date-settings" class="action-btn action-btn-save" type="button">Зберегти</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <nav class="footer-nav" aria-label="Навігація">
+      <button id="tab-btn-grafik" class="nav-btn is-active" data-tab="grafik" type="button">
+        Графік
+      </button>
+      <button id="tab-btn-liudy" class="nav-btn" data-tab="liudy" type="button">
+        Люди
+      </button>
+      <button id="tab-btn-vsi" class="nav-btn" data-tab="vsi" type="button">
+        Всі
+      </button>
+    </nav>
+
+    <div id="settings-backdrop" class="settings-backdrop" hidden>
+      <div id="settings-menu" class="settings-menu" role="menu" aria-label="Меню налаштувань">
+        <button id="settings-date-link" class="settings-menu-item" type="button" role="menuitem">
+          Дата
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
